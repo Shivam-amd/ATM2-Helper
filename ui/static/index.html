@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#cfe5fa">
+  <title>ATM2 Helper</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" aria-label="ATM2 Helper home"><img class="logo" src="amd-logo.png" alt="AMD" width="107" height="28"></a>
+    <div class="titles">
+      <h1>ATM2 Helper</h1>
+      <span class="sub">Create test plans from a scoping sheet for Sustaining Programs</span>
+    </div>
+    <span id="conn" class="chip chip-unknown">Connection: not checked</span>
+  </header>
+
+  <main>
+    <!-- 1. Settings -->
+    <section class="card" id="s1">
+      <h2><span class="num">1</span> Connection and destination</h2>
+      <div class="grid">
+        <label>ATM2 base URL<input id="baseUrl" type="text"></label>
+        <label>Space ID<input id="spaceId" type="text" inputmode="numeric"></label>
+        <label>Superset folder: all projects (e.g. Standalone Test Plans)<input id="supersetFolderId" type="text" inputmode="numeric"></label>
+        <label>Folder to learn from (set in step 3)<input id="sourceFolderId" type="text" inputmode="numeric"></label>
+        <label>Target folder ID (e.g. GeneratedTP)<input id="targetFolderId" type="text" inputmode="numeric"></label>
+        <label>New sub-folder name (optional, created if missing)<input id="subFolder" type="text" placeholder="e.g. TurinPI-100B_Patch3_Test1"></label>
+        <label>Owner / assignee<input id="owner" type="text"></label>
+        <label class="wide">ATM2 token <span class="hint" id="tokenHint"></span>
+          <input id="token" type="password" autocomplete="off" placeholder="Leave blank to use ATM_API_KEY from .env (kept in memory only)"></label>
+      </div>
+      <div class="row">
+        <button id="saveSettings" class="primary">Save and test connection</button>
+        <span id="settingsMsg" class="msg"></span>
+      </div>
+    </section>
+
+    <!-- 2. Upload -->
+    <section class="card" id="s2">
+      <h2><span class="num">2</span> Upload the Excel sheet</h2>
+      <div id="drop" class="drop" tabindex="0">
+        <svg class="drop-icon" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <p><strong>Drop an Excel file here</strong> or <button id="pick" class="link">browse</button></p>
+        <p class="hint">.xlsx / .xlsm / .xls. It needs a header row with <em>Test Case</em> and <em>Test Case ID</em>. Label-protected workbooks are opened through Excel and can take a few minutes.</p>
+        <input id="file" type="file" accept=".xlsx,.xlsm,.xls" hidden>
+      </div>
+      <div id="uploadProgress" class="progress hidden"><div class="bar"></div><span class="ptext"></span></div>
+      <div id="uploadMsg" class="msg"></div>
+
+      <div id="workbook" class="hidden">
+        <div class="row wrap">
+          <label class="inline">Plan name comes from column
+            <select id="categoryCol"></select></label>
+          <input id="search" type="search" placeholder="Filter rows...">
+          <button id="selVisible">Select visible</button>
+          <button id="selNone">Clear selection</button>
+          <span id="selCount" class="chip"></span>
+        </div>
+        <details class="byname">
+          <summary>Select by test case names or IDs</summary>
+          <textarea id="names" rows="5" placeholder="One test case name or ID per line"></textarea>
+          <button id="applyNames">Select matching rows</button>
+          <span id="namesMsg" class="msg"></span>
+        </details>
+        <div class="tablewrap"><table id="rowsTable"></table></div>
+      </div>
+    </section>
+
+    <!-- 3. Config source -->
+    <section class="card" id="s3">
+      <h2><span class="num">3</span> Find configurations in prior plans</h2>
+      <p class="hint">Each selected test case is searched in the finished (Completed / Closed) plans of the folder you pick here, and its configuration is copied. ATM2 is organised by project, so pick the project first, then the release folder to learn from.</p>
+      <div class="scope">
+        <div class="grid">
+          <label>Project<select id="projectSel"></select></label>
+          <label>Folder to learn from <input id="folderFilter" type="search" placeholder="Filter folders, e.g. Patch" aria-label="Filter folders"><select id="folderSel" aria-label="Folder to learn from"></select></label>
+        </div>
+        <div class="row wrap">
+          <span id="scopeInfo" class="hint"></span>
+          <button id="refreshTree" class="link" type="button">Refresh ATM2 structure</button>
+          <span id="treeInfo" class="msg"></span>
+        </div>
+      </div>
+      <div class="grid">
+        <fieldset>
+          <legend>Which configurations to copy</legend>
+          <label class="inline"><input type="radio" name="strategy" value="newest" checked> Newest finished plan that has the test case</label>
+          <label class="inline"><input type="radio" name="strategy" value="all"> Every distinct configuration across finished plans</label>
+        </fieldset>
+        <label>Only plans whose folder path contains (optional)<input id="pathFilter" type="text" placeholder="e.g. Patch-3"></label>
+        <label>Platform family<select id="family" aria-label="Platform family">
+          <option value="auto" selected>Automatic (from the sheet name or project)</option>
+          <option value="Turin">Turin (Volcano, Purico, Chalupa, Galena)</option>
+          <option value="Sorano">Sorano (Shale, Cinnabar, Sunstone)</option>
+          <option value="none">Any platform</option>
+        </select></label>
+        <label class="inline wide"><input id="excelFilter" type="checkbox"> Also use the Excel columns BIOS Type, Memory Configuration and Platforms to filter configurations</label>
+        <label class="inline wide"><input id="allCombos" type="checkbox"> Turin only: cover every combination of 1P / 2P and AMI / EDKII for each test case (missing ones are made with a Turin platform)</label>
+        <label class="inline wide"><input id="autoAssist" type="checkbox"> Ask the AI assistant for a suggestion after the search (you decide whether to apply it)</label>
+      </div>
+      <div class="row wrap">
+        <button id="scan">1. Scan this folder</button>
+        <span id="cacheInfo" class="hint"></span>
+      </div>
+      <div id="scanProgress" class="progress hidden"><div class="bar"></div><span class="ptext"></span></div>
+      <div class="row">
+        <button id="propose" class="primary" disabled>2. Find configurations for selected test cases</button>
+        <span id="proposeMsg" class="msg"></span>
+      </div>
+    </section>
+
+    <!-- 4. Review -->
+    <section class="card hidden" id="s4">
+      <h2><span class="num">4</span> Review and create</h2>
+      <p class="hint">Untick any configuration you do not want. Rename a plan if needed. Plans are created as Manual, Drafted, in the target folder. Need advice? Open <strong>Ask ATM2</strong> (bottom right) to ask about previous plans or to get a configuration suggestion you can apply or ignore.</p>
+      <div id="missing" class="missing hidden"></div>
+      <div id="plans"></div>
+      <div class="row wrap">
+        <button id="preview">Preview request (nothing is sent)</button>
+        <button id="create" class="danger">Create in ATM2</button>
+        <span id="createMsg" class="msg"></span>
+      </div>
+      <div id="createProgress" class="progress hidden"><div class="bar"></div><span class="ptext"></span></div>
+      <pre id="previewBox" class="hidden"></pre>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <!-- ATM2 assistant: chat over ATM2 history. It suggests; the user decides. -->
+  <button id="chatFab" class="fab" aria-label="Open the ATM2 assistant"><span class="spark" aria-hidden="true">&#10022;</span> Ask ATM2</button>
+  <aside id="chatDock" class="dock hidden" role="dialog" aria-label="ATM2 assistant">
+    <div class="dock-head">
+      <span class="spark" aria-hidden="true">&#10022;</span>
+      <strong>ATM2 assistant</strong>
+      <span id="llmChip" class="chip">checking...</span>
+      <button id="chatClose" class="icon" aria-label="Close the assistant">&times;</button>
+    </div>
+    <div class="dock-sub">
+      <span id="ragStatus" class="hint"></span>
+      <span class="head-right"><span id="llmTestMsg" class="msg" role="status" aria-live="polite"></span><button id="llmTest" class="link">Test LLM connection</button></span>
+    </div>
+    <div id="chat" class="chat" aria-live="polite"></div>
+    <div class="suggest">
+      <button type="button" data-chip="Which platforms and BIOS types did the Quicklook plans use in the Patch-3 release?">Quicklook in Patch-3</button>
+      <button type="button" data-chip="What configurations were used for the DDR MemEye Margin test case?">MemEye configs</button>
+      <button type="button" data-chip="Which test cases ran on Purico-1P with EDKII?">Purico-1P / EDKII</button>
+      <button type="button" data-chip="Suggest the best configurations for my selected test cases." data-mode="suggest">Suggest for my tests</button>
+    </div>
+    <div class="composer">
+      <textarea id="chatInput" rows="2" aria-label="Message to the assistant" placeholder="Ask about ATM2 history, or say e.g. suggest EDKII only for my tests"></textarea>
+      <button id="chatSend" class="primary">Send</button>
+    </div>
+  </aside>
+  <script src="app.js"></script>
+  <script src="chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# Secrets (tokens and API keys) - never commit
+.env
+.env.*
+atm2-config.json
+
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# Editor settings
+.vscode/
+
+# Cached ATM2 data (plans, tree, test cases) and uploads
+ui/cache/
+ui/uploads/
+ui/settings.json
+
+# Logs and test output
+logs/
+*.log
+tests/results/
+
+# Plan data and results exported from ATM2
+plan-*.json
+config-results-*.json
+create-result-*.json
+generated-*.json
+export-plan-template.json
+test-cases-*.md
+
+# Excel workbooks (internal test plans and reports)
+*.xlsx
+*.xls
+~$*
+
+# Generated slides
+docs/*.pptx
